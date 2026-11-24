@@ -245,8 +245,11 @@ var restoreMetadata = function (Env, blobId, cb) {
     var archivePath = prependArchive(Env, path);
     Fse.move(archivePath, path, cb);
 };
-var readBlobMetadata = function (env, blobId, handler, _cb) {
+var readBlobMetadata = function (env, blobId, archived, handler, _cb) {
     var metadataPath = mkMetadataPath(env, blobId);
+    if (archived) {
+        metadataPath = prependArchive(env, metadataPath);
+    }
     var stream = Fs.createReadStream(metadataPath, {start: 0});
 
     const collector = createIdleStreamCollector(stream);
@@ -827,7 +830,11 @@ BlobStore.create = function (config, _cb) {
             },
             readMetadata: (blobId, handler, cb) => {
                 if (!isValidId(blobId)) { return void cb("INVALID_ID"); }
-                readBlobMetadata(Env, blobId, handler, cb);
+                readBlobMetadata(Env, blobId, false, handler, cb);
+            },
+            readArchivedMetadata: (blobId, handler, cb) => {
+                if (!isValidId(blobId)) { return void cb("INVALID_ID"); }
+                readBlobMetadata(Env, blobId, true, handler, cb);
             },
             writeMetadata: (blobId, data, cb) => {
                 if (!isValidId(blobId)) { return void cb("INVALID_ID"); }

@@ -503,8 +503,11 @@ var getChannelMetadata = function (Env, channelId, cb) {
 };
 
 // low level method for getting just the dedicated metadata channel
-var getDedicatedMetadata = function (env, channelId, handler, _cb) {
+var getDedicatedMetadata = function (env, channelId, archived, handler, _cb) {
     var metadataPath = mkMetadataPath(env, channelId);
+    if (archived) {
+        metadataPath = mkArchiveMetadataPath(env, channelId);
+    }
     var stream = Fs.createReadStream(metadataPath, {start: 0});
 
     const collector = createIdleStreamCollector(stream);
@@ -523,7 +526,7 @@ var getDedicatedMetadata = function (env, channelId, handler, _cb) {
     }, function (err) {
         // ENOENT => there is no metadata log
         if (!err || err.code === 'ENOENT') {
-            if (err && err.code === 'ENOENT') {
+            if (err && err.code === 'ENOENT' && !archived) {
                 return readPlaceholder(env, channelId, (content) => {
                     cb(content);
                 });
@@ -561,7 +564,7 @@ How to proceed
     let all = [];
     nThen(function (w) {
         let first = true;
-        getDedicatedMetadata(env, channelId, (err, line) => {
+        getDedicatedMetadata(env, channelId, false, (err, line) => {
             if (first && !err) {
                 if (!Array.isArray(line)) {
                     requiresChannel = false;
@@ -1582,7 +1585,14 @@ module.exports.create = function (conf, _cb) {
                 if (!isValidChannelId(channelName)) { return void cb(new Error('EINVAL')); }
 // Everything that modifies metadata also updates clients, so this can be 'unordered'
                 schedule.unordered(channelName, function (next) {
-                    getDedicatedMetadata(env, channelName, handler, Util.both(cb, next));
+                    getDedicatedMetadata(env, channelName, false, handler, Util.both(cb, next));
+                });
+            },
+            readArchivedMetadata: function (channelName, handler, cb) {
+                if (!isValidChannelId(channelName)) { return void cb(new Error('EINVAL')); }
+// Everything that modifies metadata also updates clients, so this can be 'unordered'
+                schedule.unordered(channelName, function (next) {
+                    getDedicatedMetadata(env, channelName, true, handler, Util.both(cb, next));
                 });
             },
 
