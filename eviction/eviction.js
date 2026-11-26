@@ -295,6 +295,19 @@ module.exports = function (Env, cb) {
             // if the channel has been modified recently
             // we don't use mtime because we don't want to count access to the file, just modifications
             if (+new Date(item.mtime) > inactiveTime) {
+
+                // check linked documents
+                try {
+                    const hasLinked = store.hasLinkedDocuments(item.channel);
+                    if (hasLinked) { // also mark linked docs as active
+                        const linked = Linked.listLinkedDocumentsSync(store, item.channel);
+                        linked.forEach(linkedId => {
+                            activeDocs.add(linkedId);
+                            active++;
+                        });
+                    }
+                } catch (e) {}
+
                 // add it to the set of activeDocs
                 activeDocs.add(item.channel);
                 active++;
@@ -368,7 +381,7 @@ module.exports = function (Env, cb) {
         var pinAll = function (pinList) {
             pinList.forEach(function (docId) {
                 // TODO better way to manage linked documents
-                if (pinnedDocs.test(docId)) {
+                if (!activeDocs.test(docId)) {
                     try {
                         const hasLinked = store.hasLinkedDocuments(docId);
                         if (hasLinked) { // also pin linked docs
