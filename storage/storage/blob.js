@@ -719,7 +719,9 @@ var listBlobs = function (root, handler, fast, cb) {
                                 }, next);
                             }
                             return void getActivityStat(filePath, false, (err, data) => {
-                                data.blobId = blobName;
+                                if (data) {
+                                    data.blobId = blobName;
+                                }
                                 handler(err, data, next);
                             });
                         });
