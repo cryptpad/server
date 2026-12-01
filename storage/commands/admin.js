@@ -729,6 +729,7 @@ const _removeLogo = (Env) => {
 };
 
 // Logo commands (storage:0 only)
+const validLogoFormat = [ 'png', 'jpg', 'svg' ]; // list from admin/inner.js
 const onUploadLogo = (Env, data, cb) => {
     if (Env.myId !== 'storage:0') { return void cb('INVALID_STORAGE'); }
     const { file, unsafeKey } = data;
@@ -742,6 +743,7 @@ const onUploadLogo = (Env, data, cb) => {
         return b64;
     });
     if (!ext) { return void cb('INVALID_FORMAT'); }
+    if (!validLogoFormat.includes(ext)) { return void cb('UNSUPPORTED_FORMAT'); }
 
     // Remove any existing logo
     _removeLogo(Env);
