@@ -468,8 +468,8 @@ const init = (config, cb) => {
             const cfg = config?.infra?.storage[config.index];
             const app = Express();
             const server = Http.createServer(app);
-            server.listen(cfg.port, cfg.host, () => {
-                Env.Log.debug('HTTP worker listening on port', cfg.port);
+            server.listen(cfg.socket ? { path: cfg.socket } : { port: cfg.port, host: cfg.host }, () => {
+                Env.Log.debug('HTTP worker listening on', cfg.socket || cfg.port);
             });
 
             initServerHandlers(Env, app);

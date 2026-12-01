@@ -74,10 +74,11 @@ module.exports = {
         };
 
         const port = config.wsPort || config.port;
+        const socket = config.wsSocket || config.socket;
         httpServer.on('error', e => {
             cb(e);
         });
-        httpServer.listen(port, config.host, onServerReady);
+        httpServer.listen(socket ? { path: socket } : { port, host: config.host }, onServerReady);
     },
     initClient: (ctx, config, id, onConnected, cb) => {
         const [type, number] = id.split(':');
@@ -92,7 +93,8 @@ module.exports = {
             wsURL.port = serv.wsPort || serv.port;
         }
 
-        let wsHref = wsURL.href;
+        const socket = serv.wsSocket || serv.socket;
+        let wsHref = socket ? `ws+unix:${socket}:/` : wsURL.href;
         let ready = false;
         // Try to connect until the remote server is ready
         const again = () => {

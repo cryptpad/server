@@ -56,6 +56,7 @@ const initProxy = (Env, app, infra) => {
         return url.href;
     };
     const getWs = obj => { // same with ws protocol and /websocket
+        if (obj.socket) { return { socketPath: obj.socket, pathname: '/websocket' }; }
         if (obj.url) {
             let wsURL = new URL(obj.url);
             wsURL.protocol = wsURL.protocol.replace(/^http/, 'ws');
@@ -68,11 +69,15 @@ const initProxy = (Env, app, infra) => {
         return url.href;
     };
 
+    // Proxy target: node URL + path, or socket path + path for unix sockets
+    const getBase = obj => obj.socket ? { socketPath: obj.socket } : getURL(obj);
+    const toTarget = (base, path) => base.socketPath ? { ...base, pathname: '/' + path } : base + path;
+
     // "Front" nodes
     const wsList = infra?.front?.map(getWs);
-    const httpList = infra?.front?.map(getURL);
+    const httpList = infra?.front?.map(getBase);
     // "Storage" nodes
-    const storageList = infra?.storage?.map(getURL);
+    const storageList = infra?.storage?.map(getBase);
 
     let i = 0;
     let j = 0;
@@ -88,7 +93,7 @@ const initProxy = (Env, app, infra) => {
 
     const httpProxy = (req, res) => {
         proxyServer.web(req, res, {
-            target: httpList[j++%httpList.length] + req.baseUrl.slice(1)
+            target: toTarget(httpList[j++%httpList.length], req.baseUrl.slice(1))
         }).catch(e => {
             Env.Log.debug('HTTP_PROXY_ERROR', e);
             res.end();
@@ -96,7 +101,7 @@ const initProxy = (Env, app, infra) => {
     };
     const storage0Proxy = (req, res) => {
         proxyServer.web(req, res, {
-            target: storageList[0] + req.baseUrl.slice(1)
+            target: toTarget(storageList[0], req.baseUrl.slice(1))
         }).catch(e => {
             Env.Log.debug('STORE0_PROXY_ERROR', e);
             res.end();
@@ -118,12 +123,13 @@ const initProxy = (Env, app, infra) => {
     const checkAllStores = (req, res) => {
         setHeaders(Env, req, res);
         const promiseResponses = storageList.map((baseUrl) => new Promise((res, rej) => {
-            const protocol = new URL(baseUrl).protocol;
+            const { socketPath } = baseUrl;
+            const protocol = socketPath ? 'http:' : new URL(baseUrl).protocol;
             if (!['http:', 'https:'].includes(protocol)) {
                 return rej();
             }
             const H = protocol === 'http:' ? Http : Https;
-            H.get(new URL(req.url, baseUrl), { method: 'HEAD' }, (resp) => {
+            H.get(new URL(req.url, socketPath ? 'http://localhost' : baseUrl), { method: 'HEAD', socketPath }, (resp) => {
                 const { statusCode } = resp;
                 if (statusCode !== 200) {
                     return rej();
@@ -145,7 +151,7 @@ const initProxy = (Env, app, infra) => {
         if (!dataId) { return res.status(520).send(); }
         const id = getStorageId(Env, dataId).slice(8); // remove "storage:"
         proxyServer.web(req, res, {
-            target: storageList[id] + req.baseUrl.slice(1)
+            target: toTarget(storageList[id], req.baseUrl.slice(1))
         }).catch(e => {
             Env.Log.info('STORE_PROXY_ERROR', e);
             res.end();
@@ -165,11 +171,11 @@ const initProxy = (Env, app, infra) => {
                     const dataId = proxyCfg.getIdFromReq(req);
                     const id = typeof (dataId) === "number" ? dataId
                         : getStorageId(Env, dataId).slice(8);
-                    return storageList[id] + req.baseUrl.slice(1);
+                    return toTarget(storageList[id], req.baseUrl.slice(1));
                 }
                 if (proxyCfg.target === "http") {
-                    return httpList[j++ % httpList.length]
-                        + req.baseUrl.slice(1);
+                    return toTarget(httpList[j++ % httpList.length],
+                        req.baseUrl.slice(1));
                 }
             };
             proxyServer.web(req, res, { target: getTarget() })
@@ -293,7 +299,8 @@ const init = (mainConfig, cb) => {
 
     onEnvReady.reg(() => {
         const httpServer = Http.createServer(app);
-        httpServer.listen(Env.httpPort, Env.httpAddress, () => {
+        const socket = infra?.public?.httpSocket;
+        httpServer.listen(socket ? { path: socket } : { port: Env.httpPort, host: Env.httpAddress }, () => {
             if (process.send) { return; }
             Env.Log.info('HTTP server started');
             if (Env.DEV_MODE) {

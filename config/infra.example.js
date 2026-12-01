@@ -12,6 +12,8 @@ module.exports = {
         httpHost: "localhost",
         httpPort: 3000,
         httpSafePort: 3001,
+        // (Optional) unix socket instead of httpHost/httpPort (see below)
+        httpSocket: undefined,
         // (Optional) API server URL if hosted on a different domain (ws and http)
         externalWebsocketURL: undefined,
         fileHost: undefined,
@@ -24,6 +26,10 @@ module.exports = {
     // "url" can be set if your nodes are on different machines. They must
     // be able to reach each other from this URL
     // "serverId" is optional and is only useful for multi-server cases
+    // "socket" ("wsSocket" for storage) can replace "host"/"port" ("wsPort")
+    // when all nodes run on one machine, e.g. "/run/cryptpad/front-0.sock".
+    // Use absolute paths of at most 107 bytes in a directory only CryptPad
+    // can access. Stale socket files must be removed before starting.
     "front": [
         {
             url: "", // e.g. "https://node1.my-cryptpad-domain.net"
