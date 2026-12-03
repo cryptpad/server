@@ -124,8 +124,6 @@ const initServerHandlers = (Env, app) => {
     Env.plugins.addHttpEndpoints(Env, app, 'storage');
 
     app.use('/block/', function (req, res, next) {
-        const parsed = Path.parse(req.url);
-        const name = parsed.name;
         // block access control only applies to files
         // identified by base64-encoded public keys
         // skip everything else, ie. /block/placeholder.txt
@@ -133,11 +131,18 @@ const initServerHandlers = (Env, app) => {
             let phPath = Path.join(Env.paths.block, 'placeholder.txt');
             return res.sendFile(Path.resolve(phPath));
         }
+
+
+
+        const parsed = Path.parse(decodeURIComponent(req.path));
+        const name = parsed.name;
+
         if (typeof(name) !== 'string' || name.length !== 44) {
             return void res.status(404).json({
                 error: "INVALID_ID",
             });
         }
+
 
         const authorization = req.headers.authorization;
 
