@@ -51,6 +51,7 @@ Data.getMetadataRaw = (Env, channel, _cb, resolveLinked, noRedirect) => {
             && meta?.linked !== channel) {
             Data.getMetadataRaw(Env, meta.linked, (err, _meta) => {
                 if (_meta) {
+                    meta.pending_owners = _meta.pending_owners;
                     meta.owners = _meta.owners;
                     meta.restricted = _meta.restricted;
                     meta.allowed = _meta.allowed;
@@ -94,6 +95,13 @@ Data.setMetadata = (Env, data, cb) => {
             }
             if (!Core.hasOwners(metadata)) {
                 cb('E_NO_OWNERS');
+                return void next();
+            }
+
+            // Children documents should not have their metadata updated directly
+            // (owners, allow list, pending owners are inherited)
+            if (metadata.linked) {
+                cb('E_LINKED_DOCUMENT');
                 return void next();
             }
 
